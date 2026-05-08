@@ -12,6 +12,11 @@ type contextKeyType struct{}
 
 var contextKey contextKeyType
 
+type HandlerWithTag struct {
+	Handler any
+	Tag     string
+}
+
 // UpdateFuncInfo updates a context's func info
 func UpdateFuncInfo(ctx context.Context, funcInfo *FuncInfo) {
 	record, ok := ctx.Value(contextKey).(*requestRecord)

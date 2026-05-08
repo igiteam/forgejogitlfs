@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"strings"
 
+	"forgejo.org/modules/setting"
 	"forgejo.org/modules/web/middleware"
+	apiv1_permissions "forgejo.org/routers/api/v1/permissions"
 
 	"code.forgejo.org/go-chi/binding"
 	"github.com/go-chi/chi/v5"
@@ -105,6 +107,9 @@ func (r *Route) wrapMiddlewareAndHandler(h []any) ([]func(http.Handler) http.Han
 // If any method is invalid, the lower level router will panic.
 func (r *Route) Methods(methods, pattern string, h ...any) {
 	middlewares, handlerFunc := r.wrapMiddlewareAndHandler(h)
+	if setting.IsInTesting {
+		apiv1_permissions.CollectPermissionsMiddlewares(r.curMiddlewares, h, methods, r.getPattern(pattern))
+	}
 	fullPattern := r.getPattern(pattern)
 	if strings.Contains(methods, ",") {
 		methods := strings.SplitSeq(methods, ",")

@@ -6,7 +6,6 @@ package repo
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 
 	"forgejo.org/models/organization"
@@ -130,14 +129,6 @@ func CreateFork(ctx *context.APIContext) {
 			} else {
 				ctx.Error(http.StatusInternalServerError, "GetOrgByName", err)
 			}
-			return
-		}
-		isMember, err := org.IsOrgMember(ctx, ctx.Doer.ID)
-		if err != nil {
-			ctx.Error(http.StatusInternalServerError, "IsOrgMember", err)
-			return
-		} else if !isMember {
-			ctx.Error(http.StatusForbidden, "isMemberNot", fmt.Sprintf("User is no Member of Organisation '%s'", org.Name))
 			return
 		}
 		forker = org.AsUser()
