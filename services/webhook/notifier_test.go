@@ -15,6 +15,7 @@ import (
 	"forgejo.org/modules/git"
 	"forgejo.org/modules/json"
 	"forgejo.org/modules/log"
+	"forgejo.org/modules/optional"
 	"forgejo.org/modules/repository"
 	"forgejo.org/modules/setting"
 	"forgejo.org/modules/structs"
@@ -200,7 +201,7 @@ func TestAction(t *testing.T) {
 	t.Run("Successful Run after Nothing", func(t *testing.T) {
 		defer test.MockVariableValue(&setting.Webhook.PayloadCommitLimit, 10)()
 
-		NewNotifier().ActionRunNowDone(db.DefaultContext, newSuccessRun, actions_model.StatusWaiting, nil)
+		NewNotifier().ActionRunNowDone(db.DefaultContext, newSuccessRun, actions_model.StatusWaiting, optional.None[*actions_model.ActionRun]())
 
 		// there's only one of these at the time
 		hookTask := unittest.AssertExistsAndLoadBean(t, &webhook_model.HookTask{}, unittest.Cond("event_type == 'action_run_success' AND payload_content LIKE '%success%newSuccessRun%'"))
@@ -217,7 +218,7 @@ func TestAction(t *testing.T) {
 	t.Run("Successful Run after Failure", func(t *testing.T) {
 		defer test.MockVariableValue(&setting.Webhook.PayloadCommitLimit, 10)()
 
-		NewNotifier().ActionRunNowDone(db.DefaultContext, newSuccessRun, actions_model.StatusWaiting, oldFailureRun)
+		NewNotifier().ActionRunNowDone(db.DefaultContext, newSuccessRun, actions_model.StatusWaiting, optional.Some(oldFailureRun))
 
 		{
 			hookTask := unittest.AssertExistsAndLoadBean(t, &webhook_model.HookTask{}, unittest.Cond("event_type == 'action_run_success' AND payload_content LIKE '%success%newSuccessRun%oldFailureRun%'"))
@@ -247,7 +248,7 @@ func TestAction(t *testing.T) {
 	t.Run("Successful Run after Success", func(t *testing.T) {
 		defer test.MockVariableValue(&setting.Webhook.PayloadCommitLimit, 10)()
 
-		NewNotifier().ActionRunNowDone(db.DefaultContext, newSuccessRun, actions_model.StatusWaiting, oldSuccessRun)
+		NewNotifier().ActionRunNowDone(db.DefaultContext, newSuccessRun, actions_model.StatusWaiting, optional.Some(oldSuccessRun))
 
 		hookTask := unittest.AssertExistsAndLoadBean(t, &webhook_model.HookTask{}, unittest.Cond("event_type == 'action_run_success' AND payload_content LIKE '%success%newSuccessRun%oldSuccessRun%'"))
 		assert.Equal(t, webhook_module.HookEventActionRunSuccess, hookTask.EventType)
@@ -263,7 +264,7 @@ func TestAction(t *testing.T) {
 	t.Run("Failed Run after Nothing", func(t *testing.T) {
 		defer test.MockVariableValue(&setting.Webhook.PayloadCommitLimit, 10)()
 
-		NewNotifier().ActionRunNowDone(db.DefaultContext, newFailureRun, actions_model.StatusWaiting, nil)
+		NewNotifier().ActionRunNowDone(db.DefaultContext, newFailureRun, actions_model.StatusWaiting, optional.None[*actions_model.ActionRun]())
 
 		// there should only be this one at the time
 		hookTask := unittest.AssertExistsAndLoadBean(t, &webhook_model.HookTask{}, unittest.Cond("event_type == 'action_run_failure' AND payload_content LIKE '%failure%newFailureRun%'"))
@@ -280,7 +281,7 @@ func TestAction(t *testing.T) {
 	t.Run("Failed Run after Failure", func(t *testing.T) {
 		defer test.MockVariableValue(&setting.Webhook.PayloadCommitLimit, 10)()
 
-		NewNotifier().ActionRunNowDone(db.DefaultContext, newFailureRun, actions_model.StatusWaiting, oldFailureRun)
+		NewNotifier().ActionRunNowDone(db.DefaultContext, newFailureRun, actions_model.StatusWaiting, optional.Some(oldFailureRun))
 
 		hookTask := unittest.AssertExistsAndLoadBean(t, &webhook_model.HookTask{}, unittest.Cond("event_type == 'action_run_failure' AND payload_content LIKE '%failure%newFailureRun%oldFailureRun%'"))
 		assert.Equal(t, webhook_module.HookEventActionRunFailure, hookTask.EventType)
@@ -296,7 +297,7 @@ func TestAction(t *testing.T) {
 	t.Run("Failed Run after Success", func(t *testing.T) {
 		defer test.MockVariableValue(&setting.Webhook.PayloadCommitLimit, 10)()
 
-		NewNotifier().ActionRunNowDone(db.DefaultContext, newFailureRun, actions_model.StatusWaiting, oldSuccessRun)
+		NewNotifier().ActionRunNowDone(db.DefaultContext, newFailureRun, actions_model.StatusWaiting, optional.Some(oldSuccessRun))
 
 		hookTask := unittest.AssertExistsAndLoadBean(t, &webhook_model.HookTask{}, unittest.Cond("event_type == 'action_run_failure' AND payload_content LIKE '%failure%newFailureRun%oldSuccessRun%'"))
 		assert.Equal(t, webhook_module.HookEventActionRunFailure, hookTask.EventType)

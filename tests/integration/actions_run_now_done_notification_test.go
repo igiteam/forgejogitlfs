@@ -16,6 +16,7 @@ import (
 	"forgejo.org/models/unittest"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/gitrepo"
+	"forgejo.org/modules/optional"
 	"forgejo.org/modules/setting"
 	actions_service "forgejo.org/services/actions"
 	notify_service "forgejo.org/services/notify"
@@ -36,14 +37,14 @@ type mockNotifier struct {
 
 var _ notify_service.Notifier = &mockNotifier{}
 
-func (m *mockNotifier) ActionRunNowDone(ctx context.Context, run *actions_model.ActionRun, priorStatus actions_model.Status, lastRun *actions_model.ActionRun) {
+func (m *mockNotifier) ActionRunNowDone(ctx context.Context, run *actions_model.ActionRun, priorStatus actions_model.Status, lastRun optional.Option[*actions_model.ActionRun]) {
 	switch m.testIdx {
 	case 0:
 		// we accept the first id as okay and just check that the following ones make sense
 		m.runID = run.ID
 		assert.Equal(m.t, actions_model.StatusSuccess, run.Status)
 		assert.Equal(m.t, actions_model.StatusRunning, priorStatus)
-		assert.Nil(m.t, lastRun)
+		assert.Equal(m.t, optional.None[*actions_model.ActionRun](), lastRun)
 		assert.True(m.t, run.NotifyEmail)
 	case 1:
 		assert.Equal(m.t, m.runID, run.ID)

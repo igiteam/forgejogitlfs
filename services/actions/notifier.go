@@ -802,7 +802,7 @@ func sendActionRunNowDoneNotificationIfNeeded(ctx context.Context, priorRun, upd
 			return err
 		}
 		// when no last run was found lastRun is nil
-		if lastRun != nil {
+		if has, lastRun := lastRun.Get(); has {
 			if err = lastRun.LoadAttributes(ctx); err != nil {
 				return err
 			}

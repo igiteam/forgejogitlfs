@@ -12,6 +12,7 @@ import (
 	actions_model "forgejo.org/models/actions"
 	"forgejo.org/models/db"
 	"forgejo.org/models/unittest"
+	"forgejo.org/modules/optional"
 	"forgejo.org/modules/test"
 	notify_service "forgejo.org/services/notify"
 
@@ -367,14 +368,14 @@ jobs:
 type callArgsActionRunNowDone struct {
 	run         *actions_model.ActionRun
 	priorStatus actions_model.Status
-	lastRun     *actions_model.ActionRun
+	lastRun     optional.Option[*actions_model.ActionRun]
 }
 type mockNotifier struct {
 	notify_service.NullNotifier
 	calls []*callArgsActionRunNowDone
 }
 
-func (m *mockNotifier) ActionRunNowDone(ctx context.Context, run *actions_model.ActionRun, priorStatus actions_model.Status, lastRun *actions_model.ActionRun) {
+func (m *mockNotifier) ActionRunNowDone(ctx context.Context, run *actions_model.ActionRun, priorStatus actions_model.Status, lastRun optional.Option[*actions_model.ActionRun]) {
 	m.calls = append(m.calls, &callArgsActionRunNowDone{run, priorStatus, lastRun})
 }
 

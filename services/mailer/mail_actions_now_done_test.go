@@ -123,11 +123,11 @@ func TestActionRunNowDoneStatusMatrix(t *testing.T) {
 				for _, lastStatus := range testCase.lastStatuses {
 					called = false
 					n := NewNotifier()
-					var lastRun *actions_model.ActionRun
+					var lastRun optional.Option[*actions_model.ActionRun]
 					if testCase.hasLastRun {
-						lastRun = &actions_model.ActionRun{
+						lastRun = optional.Some(&actions_model.ActionRun{
 							Status: lastStatus,
-						}
+						})
 					}
 					n.ActionRunNowDone(t.Context(),
 						&actions_model.ActionRun{
@@ -183,7 +183,7 @@ func TestActionRunNowDoneNotificationMail(t *testing.T) {
 		defer MockMailSettings(func(msgs ...*Message) {
 			assert.Fail(t, "no mail should be sent")
 		})()
-		notify_service.ActionRunNowDone(ctx, run2, actions_model.StatusRunning, nil)
+		notify_service.ActionRunNowDone(ctx, run2, actions_model.StatusRunning, optional.None[*actions_model.ActionRun]())
 	})
 
 	t.Run("WorkflowEnableEmailNotificationIsFalse", func(t *testing.T) {
@@ -288,7 +288,7 @@ func TestActionRunNowDoneNotificationMail(t *testing.T) {
 				})()
 				require.NotNil(t, setting.MailService)
 
-				notify_service.ActionRunNowDone(ctx, run1, actions_model.StatusWaiting, nil)
+				notify_service.ActionRunNowDone(ctx, run1, actions_model.StatusWaiting, optional.None[*actions_model.ActionRun]())
 				assert.Equal(t, testCase.expectMail, mailSent)
 			})
 
@@ -317,7 +317,7 @@ func TestActionRunNowDoneNotificationMail(t *testing.T) {
 				})()
 				require.NotNil(t, setting.MailService)
 
-				notify_service.ActionRunNowDone(ctx, run2, actions_model.StatusRunning, run1)
+				notify_service.ActionRunNowDone(ctx, run2, actions_model.StatusRunning, optional.Some(run1))
 				assert.Equal(t, testCase.expectMail, mailSent)
 			})
 		})

@@ -13,6 +13,7 @@ import (
 	repo_model "forgejo.org/models/repo"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/log"
+	"forgejo.org/modules/optional"
 	notify_service "forgejo.org/services/notify"
 )
 
@@ -216,12 +217,14 @@ func (m *mailNotifier) NewUserSignUp(ctx context.Context, newUser *user_model.Us
 	MailNewUser(ctx, newUser)
 }
 
-func (m *mailNotifier) ActionRunNowDone(ctx context.Context, run *actions_model.ActionRun, priorStatus actions_model.Status, lastRun *actions_model.ActionRun) {
+func (m *mailNotifier) ActionRunNowDone(ctx context.Context, run *actions_model.ActionRun, priorStatus actions_model.Status, lastRun optional.Option[*actions_model.ActionRun]) {
 	// Only send a mail on a successful run when the workflow recovered (i.e., the run before failed).
-	if !run.Status.IsFailure() && (lastRun == nil || !lastRun.Status.IsFailure()) {
+	hasLastRun, someLastRun := lastRun.Get()
+	if !run.Status.IsFailure() && (!hasLastRun || !someLastRun.Status.IsFailure()) {
 		return
 	}
-	if err := MailActionRun(run, priorStatus, lastRun); err != nil {
+
+	if err := MailActionRun(run, priorStatus, someLastRun); err != nil {
 		log.Error("MailActionRunNowDone: %v", err)
 	}
 }

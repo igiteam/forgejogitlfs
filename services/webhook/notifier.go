@@ -15,6 +15,7 @@ import (
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/git"
 	"forgejo.org/modules/log"
+	"forgejo.org/modules/optional"
 	"forgejo.org/modules/repository"
 	"forgejo.org/modules/setting"
 	api "forgejo.org/modules/structs"
@@ -888,7 +889,7 @@ func (m *webhookNotifier) PackageDelete(ctx context.Context, doer *user_model.Us
 	notifyPackage(ctx, doer, pd, api.HookPackageDeleted)
 }
 
-func (m *webhookNotifier) ActionRunNowDone(ctx context.Context, run *actions_model.ActionRun, priorStatus actions_model.Status, lastRun *actions_model.ActionRun) {
+func (m *webhookNotifier) ActionRunNowDone(ctx context.Context, run *actions_model.ActionRun, priorStatus actions_model.Status, lastRun optional.Option[*actions_model.ActionRun]) {
 	source := EventSource{
 		Repository: run.Repo,
 		Owner:      run.TriggerUser,
@@ -901,9 +902,14 @@ func (m *webhookNotifier) ActionRunNowDone(ctx context.Context, run *actions_mod
 	// This is pretty close to perfect.
 	doer := run.Repo.Owner
 
+	var apiLastRun *api.ActionRun
+	if has, lastRun := lastRun.Get(); has {
+		apiLastRun = convert.ToActionRun(ctx, lastRun, doer)
+	}
+
 	payload := &api.ActionPayload{
 		Run:         convert.ToActionRun(ctx, run, doer),
-		LastRun:     convert.ToActionRun(ctx, lastRun, doer),
+		LastRun:     apiLastRun,
 		PriorStatus: priorStatus.String(),
 	}
 
@@ -913,7 +919,7 @@ func (m *webhookNotifier) ActionRunNowDone(ctx context.Context, run *actions_mod
 			log.Error("PrepareWebhooks: %v", err)
 		}
 		// send another event when this is a recover
-		if lastRun != nil && !lastRun.Status.IsSuccess() {
+		if has, someLastRun := lastRun.Get(); has && !someLastRun.Status.IsSuccess() {
 			payload.Action = api.HookActionRecover
 			if err := PrepareWebhooks(ctx, source, webhook_module.HookEventActionRunRecover, payload); err != nil {
 				log.Error("PrepareWebhooks: %v", err)
