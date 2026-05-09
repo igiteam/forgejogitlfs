@@ -29,6 +29,27 @@ forgejo.org/models/dbfs
 	Create
 	Rename
 
+forgejo.org/models/f3/forge
+	Find
+
+forgejo.org/models/f3/mirror
+	NewMirror
+	Mirror.decryptToken
+	Mirror.encryptToken
+	Equal
+	Upsert
+	Insert
+	FindOptions.ToConds
+	Find
+	findFromPathEquivalents
+	removeRedundants
+	Get
+	Update
+	Iterate
+
+forgejo.org/models/f3/resource
+	Find
+
 forgejo.org/models/forgejo/semver
 	GetVersion
 	SetVersionString
@@ -219,11 +240,30 @@ forgejo.org/modules/zstd
 	Writer.Write
 	Writer.Close
 
+forgejo.org/routers/api/v1/permissions
+	MustNotBeArchived
+	MustEnableIssuesOrPulls
+	TokenRequiresRepoOwnerScope
+	MustEnableLocalIssuesIfIsIssue
+	IsUserRepoWriter
+
 forgejo.org/routers/web/org
 	MustEnableProjects
 
 forgejo.org/services/context
 	GetPrivateContext
+
+forgejo.org/services/f3/context
+	WithF3
+
+forgejo.org/services/f3/mirror
+	GetForge
+	DeleteForge
+
+forgejo.org/services/f3/permissions/api
+	TokenRequiresRepoOwnerScope
+	MustEnableLocalIssuesIfIsIssue
+	GetPermissionsCheckCalled
 
 forgejo.org/services/notify
 	UnregisterNotifier
