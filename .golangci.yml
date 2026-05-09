@@ -203,9 +203,6 @@ linters:
       - path: cmd/forgejo/actions.go
         linters:
           - nilnil
-      - path: models/actions/task.go
-        linters:
-          - nilnil
       - path: models/activities/action_list.go
         linters:
           - nilnil
