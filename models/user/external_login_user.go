@@ -96,6 +96,17 @@ func GetExternalLogin(ctx context.Context, externalLoginUser *ExternalLoginUser)
 	return db.GetEngine(ctx).Get(externalLoginUser)
 }
 
+// IsUserLinkedToLoginSource reports whether loginSourceID is the user's primary source or has an external_login_user link.
+func IsUserLinkedToLoginSource(ctx context.Context, u *User, loginSourceID int64) (bool, error) {
+	if u.LoginSource == loginSourceID {
+		return true, nil
+	}
+	return db.Exist[ExternalLoginUser](ctx, builder.Eq{
+		"user_id":         u.ID,
+		"login_source_id": loginSourceID,
+	})
+}
+
 // LinkExternalToUser link the external user to the user
 func LinkExternalToUser(ctx context.Context, user *User, externalLoginUser *ExternalLoginUser) error {
 	has, err := db.Exist[ExternalLoginUser](ctx, builder.Eq{

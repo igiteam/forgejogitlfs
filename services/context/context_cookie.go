@@ -47,7 +47,7 @@ func (ctx *Context) GetSiteCookie(name string) string {
 // SetLTACookie will generate a LTA token and add it as an cookie.
 func (ctx *Context) SetLTACookie(u *user_model.User) error {
 	days := 86400 * setting.LogInRememberDays
-	lookup, validator, err := auth_model.GenerateAuthToken(ctx, u.ID, timeutil.TimeStampNow().Add(int64(days)), auth_model.LongTermAuthorization)
+	lookup, validator, err := auth_model.GenerateAuthToken(ctx, u.ID, 0, timeutil.TimeStampNow().Add(int64(days)), auth_model.LongTermAuthorization)
 	if err != nil {
 		return err
 	}
@@ -55,9 +55,9 @@ func (ctx *Context) SetLTACookie(u *user_model.User) error {
 	return nil
 }
 
-func (ctx *Context) SetSSOLTACookie(u *user_model.User) error {
+func (ctx *Context) SetSSOLTACookie(u *user_model.User, loginSourceID int64) error {
 	days := 86400 * setting.LogInRememberDays
-	lookup, validator, err := auth_model.GenerateAuthToken(ctx, u.ID, timeutil.TimeStampNow().Add(int64(days)), auth_model.LongTermAuthorizationSSO)
+	lookup, validator, err := auth_model.GenerateAuthToken(ctx, u.ID, loginSourceID, timeutil.TimeStampNow().Add(int64(days)), auth_model.LongTermAuthorizationSSO)
 	if err != nil {
 		return err
 	}

@@ -43,6 +43,7 @@ type AuthorizationToken struct {
 	LookupKey       string `xorm:"INDEX UNIQUE"`
 	HashedValidator string
 	Purpose         AuthorizationPurpose `xorm:"NOT NULL DEFAULT 'long_term_authorization'"`
+	LoginSourceID   int64                `xorm:"INDEX NOT NULL DEFAULT 0"`
 	Expiry          timeutil.TimeStamp
 }
 
@@ -63,7 +64,7 @@ func (authToken *AuthorizationToken) IsExpired() bool {
 // GenerateAuthToken generates a new authentication token for the given user.
 // It returns the lookup key and validator values that should be passed to the
 // user via a long-term cookie.
-func GenerateAuthToken(ctx context.Context, userID int64, expiry timeutil.TimeStamp, purpose AuthorizationPurpose) (lookupKey, validator string, err error) {
+func GenerateAuthToken(ctx context.Context, userID, loginSourceID int64, expiry timeutil.TimeStamp, purpose AuthorizationPurpose) (lookupKey, validator string, err error) {
 	// Request 64 random bytes. The first 32 bytes will be used for the lookupKey
 	// and the other 32 bytes will be used for the validator.
 	rBytes := util.CryptoRandomBytes(64)
@@ -76,6 +77,7 @@ func GenerateAuthToken(ctx context.Context, userID int64, expiry timeutil.TimeSt
 		LookupKey:       lookupKey,
 		HashedValidator: HashValidator(rBytes[32:]),
 		Purpose:         purpose,
+		LoginSourceID:   loginSourceID,
 	})
 	return lookupKey, validator, err
 }
