@@ -271,58 +271,50 @@ func reqToken(ctx apiv1_permissions.Context) {
 	apiv1_permissions.ReqToken(ctx)
 }
 
-func reqExploreSignIn() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if (setting.Service.RequireSignInView || setting.Service.Explore.RequireSigninView) && !ctx.IsSigned {
-			ctx.Error(http.StatusUnauthorized, "reqExploreSignIn", "you must be signed in to search for users")
-		}
+func reqExploreSignIn(ctx apiv1_permissions.Context) {
+	if (setting.Service.RequireSignInView || setting.Service.Explore.RequireSigninView) && !ctx.GetIsSigned() {
+		ctx.Error(http.StatusUnauthorized, "reqExploreSignIn", "you must be signed in to search for users")
 	}
 }
 
-func reqUsersExploreEnabled() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if setting.Service.Explore.DisableUsersPage {
-			ctx.NotFound()
-		}
+func reqUsersExploreEnabled(ctx apiv1_permissions.Context) {
+	if setting.Service.Explore.DisableUsersPage {
+		ctx.NotFound()
 	}
 }
 
-func reqBasicOrRevProxyAuth() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if ctx.IsSigned && setting.Service.EnableReverseProxyAuthAPI && ctx.Authentication.IsReverseProxyAuthentication() {
-			return
-		}
+func reqBasicOrRevProxyAuth(ctx apiv1_permissions.Context) {
+	if ctx.GetIsSigned() && setting.Service.EnableReverseProxyAuthAPI && ctx.GetAuthentication().IsReverseProxyAuthentication() {
+		return
+	}
 
-		// Require basic authorization method to be used and that basic
-		// authorization used password login to verify the user.
-		if !ctx.Authentication.IsPasswordAuthentication() {
-			ctx.Error(http.StatusUnauthorized, "reqBasicAuth", "auth method not allowed")
-			return
-		}
+	// Require basic authorization method to be used and that basic
+	// authorization used password login to verify the user.
+	if !ctx.GetAuthentication().IsPasswordAuthentication() {
+		ctx.Error(http.StatusUnauthorized, "reqBasicAuth", "auth method not allowed")
+		return
 	}
 }
 
 // reqSiteAdmin user should be the site admin
-func reqSiteAdmin() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if !ctx.IsUserSiteAdmin() {
-			ctx.Error(http.StatusForbidden, "reqSiteAdmin", "user should be the site admin")
-			return
-		}
+func reqSiteAdmin(ctx apiv1_permissions.Context) {
+	if !apiv1_permissions.IsUserSiteAdmin(ctx) {
+		ctx.Error(http.StatusForbidden, "reqSiteAdmin", "user should be the site admin")
+		return
 	}
 }
 
 // reqOwner requires that the current user is either the owner of the repository or an administrator. If one or more
 // unitTypes are given, it also requires that at least one the respective unitTypes is enabled.
-func reqOwner(unitTypes ...unit.Type) func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
+func reqOwner(unitTypes ...unit.Type) func(ctx apiv1_permissions.Context) {
+	return func(ctx apiv1_permissions.Context) {
 		if len(unitTypes) > 0 && !slices.ContainsFunc(unitTypes, func(unitType unit.Type) bool {
-			return ctx.Repo.Repository.UnitEnabled(ctx, unitType)
+			return ctx.GetRepository().UnitEnabled(ctx.GetContext(), unitType)
 		}) {
 			ctx.NotFound()
 			return
 		}
-		if !ctx.Repo.IsOwner() && !ctx.IsUserSiteAdmin() {
+		if !ctx.GetPermission().IsOwner() && !apiv1_permissions.IsUserSiteAdmin(ctx) {
 			ctx.Error(http.StatusForbidden, "reqOwner", "user should be the owner of the repo")
 			return
 		}
@@ -330,36 +322,33 @@ func reqOwner(unitTypes ...unit.Type) func(ctx *context.APIContext) {
 }
 
 // reqSelfOrAdmin doer should be the same as the contextUser or site admin
-func reqSelfOrAdmin() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if !ctx.IsUserSiteAdmin() && ctx.ContextUser != ctx.Doer {
-			ctx.Error(http.StatusForbidden, "reqSelfOrAdmin", "doer should be the site admin or be same as the contextUser")
-			return
-		}
+func reqSelfOrAdmin(permissionsCtx apiv1_permissions.Context) {
+	ctx := permissionsCtx.(*context.APIContext)
+	if !apiv1_permissions.IsUserSiteAdmin(permissionsCtx) && ctx.ContextUser != ctx.Doer {
+		ctx.Error(http.StatusForbidden, "reqSelfOrAdmin", "doer should be the site admin or be same as the contextUser")
+		return
 	}
 }
 
 // reqAdmin user should be an owner or a collaborator with admin write of a repository, or site admin
-func reqAdmin() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if !ctx.IsUserRepoAdmin() && !ctx.IsUserSiteAdmin() {
-			ctx.Error(http.StatusForbidden, "reqAdmin", "user should be an owner or a collaborator with admin write of a repository")
-			return
-		}
+func reqAdmin(ctx apiv1_permissions.Context) {
+	if !apiv1_permissions.IsUserRepoAdmin(ctx) && !apiv1_permissions.IsUserSiteAdmin(ctx) {
+		ctx.Error(http.StatusForbidden, "reqAdmin", "user should be an owner or a collaborator with admin write of a repository")
+		return
 	}
 }
 
 // reqRepoWriter requires that the current user has permission to write to a repository or that it is an administrator.
 // One or more unitTypes have to be specified, and at least one of them has to be enabled.
-func reqRepoWriter(unitTypes ...unit.Type) func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
+func reqRepoWriter(unitTypes ...unit.Type) func(ctx apiv1_permissions.Context) {
+	return func(ctx apiv1_permissions.Context) {
 		if !slices.ContainsFunc(unitTypes, func(unitType unit.Type) bool {
-			return ctx.Repo.Repository.UnitEnabled(ctx, unitType)
+			return ctx.GetRepository().UnitEnabled(ctx.GetContext(), unitType)
 		}) {
 			ctx.NotFound()
 			return
 		}
-		if !ctx.IsUserRepoWriter(unitTypes) && !ctx.IsUserRepoAdmin() && !ctx.IsUserSiteAdmin() {
+		if !apiv1_permissions.IsUserRepoWriter(ctx, unitTypes) && !apiv1_permissions.IsUserRepoAdmin(ctx) && !apiv1_permissions.IsUserSiteAdmin(ctx) {
 			ctx.Error(http.StatusForbidden, "reqRepoWriter", "user should have a permission to write to a repo")
 			return
 		}
@@ -367,9 +356,10 @@ func reqRepoWriter(unitTypes ...unit.Type) func(ctx *context.APIContext) {
 }
 
 // reqRepoBranchWriter user should have a permission to write to a branch, or be a site admin
-func reqRepoBranchWriter(ctx *context.APIContext) {
+func reqRepoBranchWriter(permissionsCtx apiv1_permissions.Context) {
+	ctx := permissionsCtx.(*context.APIContext)
 	options, ok := web.GetForm(ctx).(api.FileOptionInterface)
-	if !ok || (!ctx.Repo.CanWriteToBranch(ctx, ctx.Doer, options.Branch()) && !ctx.IsUserSiteAdmin()) {
+	if !ok || (!issues_model.CanMaintainerWriteToBranch(permissionsCtx.GetContext(), *permissionsCtx.GetPermission(), options.Branch(), permissionsCtx.GetDoer()) && !apiv1_permissions.IsUserSiteAdmin(permissionsCtx)) {
 		ctx.Error(http.StatusForbidden, "reqRepoBranchWriter", "user should have a permission to write to this branch")
 		return
 	}
@@ -392,121 +382,122 @@ func reqAnyRepoReader(ctx apiv1_permissions.Context) {
 }
 
 // reqOrgOwnership user should be an organization owner, or a site admin
-func reqOrgOwnership() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if ctx.IsUserSiteAdmin() {
-			return
-		}
+func reqOrgOwnership(ctx apiv1_permissions.Context) {
+	apiCtx := ctx.(*context.APIContext)
+	org := apiCtx.Org.Organization
+	team := apiCtx.Org.Team
 
-		var orgID int64
-		if ctx.Org.Organization != nil {
-			orgID = ctx.Org.Organization.ID
-		} else if ctx.Org.Team != nil {
-			orgID = ctx.Org.Team.OrgID
+	if apiv1_permissions.IsUserSiteAdmin(ctx) {
+		return
+	}
+
+	var orgID int64
+	if org != nil {
+		orgID = org.ID
+	} else if team != nil {
+		orgID = team.OrgID
+	} else {
+		ctx.Error(http.StatusInternalServerError, "", "reqOrgOwnership: unprepared context")
+		return
+	}
+
+	isOwner, err := organization.IsOrganizationOwner(ctx.GetContext(), orgID, ctx.GetDoer().ID)
+	if err != nil {
+		ctx.Error(http.StatusInternalServerError, "IsOrganizationOwner", err)
+		return
+	} else if !isOwner {
+		if org != nil {
+			ctx.Error(http.StatusForbidden, "", "Must be an organization owner")
 		} else {
-			ctx.Error(http.StatusInternalServerError, "", "reqOrgOwnership: unprepared context")
-			return
+			ctx.NotFound()
 		}
-
-		isOwner, err := organization.IsOrganizationOwner(ctx, orgID, ctx.Doer.ID)
-		if err != nil {
-			ctx.Error(http.StatusInternalServerError, "IsOrganizationOwner", err)
-			return
-		} else if !isOwner {
-			if ctx.Org.Organization != nil {
-				ctx.Error(http.StatusForbidden, "", "Must be an organization owner")
-			} else {
-				ctx.NotFound()
-			}
-			return
-		}
+		return
 	}
 }
 
 // reqTeamMembership user should be an team member, or a site admin
-func reqTeamMembership() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if ctx.IsUserSiteAdmin() {
-			return
-		}
-		if ctx.Org.Team == nil {
-			ctx.Error(http.StatusInternalServerError, "", "reqTeamMembership: unprepared context")
-			return
-		}
+func reqTeamMembership(ctx apiv1_permissions.Context) {
+	apiCtx := ctx.(*context.APIContext)
+	team := apiCtx.Org.Team
 
-		orgID := ctx.Org.Team.OrgID
-		isOwner, err := organization.IsOrganizationOwner(ctx, orgID, ctx.Doer.ID)
+	if apiv1_permissions.IsUserSiteAdmin(ctx) {
+		return
+	}
+	if team == nil {
+		ctx.Error(http.StatusInternalServerError, "", "reqTeamMembership: unprepared context")
+		return
+	}
+
+	orgID := team.OrgID
+	isOwner, err := organization.IsOrganizationOwner(ctx.GetContext(), orgID, ctx.GetDoer().ID)
+	if err != nil {
+		ctx.Error(http.StatusInternalServerError, "IsOrganizationOwner", err)
+		return
+	} else if isOwner {
+		return
+	}
+
+	if isTeamMember, err := organization.IsTeamMember(ctx.GetContext(), orgID, team.ID, ctx.GetDoer().ID); err != nil {
+		ctx.Error(http.StatusInternalServerError, "IsTeamMember", err)
+		return
+	} else if !isTeamMember {
+		isOrgMember, err := organization.IsOrganizationMember(ctx.GetContext(), orgID, ctx.GetDoer().ID)
 		if err != nil {
-			ctx.Error(http.StatusInternalServerError, "IsOrganizationOwner", err)
-			return
-		} else if isOwner {
-			return
+			ctx.Error(http.StatusInternalServerError, "IsOrganizationMember", err)
+		} else if isOrgMember {
+			ctx.Error(http.StatusForbidden, "", "Must be a team member")
+		} else {
+			ctx.NotFound()
 		}
-
-		if isTeamMember, err := organization.IsTeamMember(ctx, orgID, ctx.Org.Team.ID, ctx.Doer.ID); err != nil {
-			ctx.Error(http.StatusInternalServerError, "IsTeamMember", err)
-			return
-		} else if !isTeamMember {
-			isOrgMember, err := organization.IsOrganizationMember(ctx, orgID, ctx.Doer.ID)
-			if err != nil {
-				ctx.Error(http.StatusInternalServerError, "IsOrganizationMember", err)
-			} else if isOrgMember {
-				ctx.Error(http.StatusForbidden, "", "Must be a team member")
-			} else {
-				ctx.NotFound()
-			}
-			return
-		}
+		return
 	}
 }
 
 // reqOrgMembership user should be an organization member, or a site admin
-func reqOrgMembership() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if ctx.IsUserSiteAdmin() {
-			return
-		}
+func reqOrgMembership(ctx apiv1_permissions.Context) {
+	apiCtx := ctx.(*context.APIContext)
+	org := apiCtx.Org.Organization
+	team := apiCtx.Org.Team
 
-		var orgID int64
-		if ctx.Org.Organization != nil {
-			orgID = ctx.Org.Organization.ID
-		} else if ctx.Org.Team != nil {
-			orgID = ctx.Org.Team.OrgID
+	if apiv1_permissions.IsUserSiteAdmin(ctx) {
+		return
+	}
+
+	var orgID int64
+	if org != nil {
+		orgID = org.ID
+	} else if team != nil {
+		orgID = team.OrgID
+	} else {
+		ctx.Error(http.StatusInternalServerError, "", "reqOrgMembership: unprepared context")
+		return
+	}
+
+	if isMember, err := organization.IsOrganizationMember(ctx.GetContext(), orgID, ctx.GetDoer().ID); err != nil {
+		ctx.Error(http.StatusInternalServerError, "IsOrganizationMember", err)
+		return
+	} else if !isMember {
+		if org != nil {
+			ctx.Error(http.StatusForbidden, "", "Must be an organization member")
 		} else {
-			ctx.Error(http.StatusInternalServerError, "", "reqOrgMembership: unprepared context")
-			return
+			ctx.NotFound()
 		}
-
-		if isMember, err := organization.IsOrganizationMember(ctx, orgID, ctx.Doer.ID); err != nil {
-			ctx.Error(http.StatusInternalServerError, "IsOrganizationMember", err)
-			return
-		} else if !isMember {
-			if ctx.Org.Organization != nil {
-				ctx.Error(http.StatusForbidden, "", "Must be an organization member")
-			} else {
-				ctx.NotFound()
-			}
-			return
-		}
+		return
 	}
 }
 
-func reqGitHook() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if !ctx.Doer.CanEditGitHook() {
-			ctx.Error(http.StatusForbidden, "", "must be allowed to edit Git hooks")
-			return
-		}
+func reqGitHook(ctx apiv1_permissions.Context) {
+	if !ctx.GetDoer().CanEditGitHook() {
+		ctx.Error(http.StatusForbidden, "", "must be allowed to edit Git hooks")
+		return
 	}
 }
 
 // reqWebhooksEnabled requires webhooks to be enabled by admin.
-func reqWebhooksEnabled() func(ctx *context.APIContext) {
-	return func(ctx *context.APIContext) {
-		if setting.DisableWebhooks {
-			ctx.Error(http.StatusForbidden, "", "webhooks disabled by administrator")
-			return
-		}
+func reqWebhooksEnabled(ctx apiv1_permissions.Context) {
+	if setting.DisableWebhooks {
+		ctx.Error(http.StatusForbidden, "", "webhooks disabled by administrator")
+		return
 	}
 }
 
@@ -559,22 +550,22 @@ func orgAssignment(args ...bool) func(ctx *context.APIContext) {
 	}
 }
 
-func mustEnableIssues(ctx *context.APIContext) {
-	if !ctx.Repo.CanRead(unit.TypeIssues) {
+func mustEnableIssues(ctx apiv1_permissions.Context) {
+	if !ctx.GetPermission().CanRead(unit.TypeIssues) {
 		if log.IsTrace() {
-			if ctx.IsSigned {
+			if ctx.GetIsSigned() {
 				log.Trace("Permission Denied: User %-v cannot read %-v in Repo %-v\n"+
 					"User in Repo has Permissions: %-+v",
-					ctx.Doer,
+					ctx.GetDoer(),
 					unit.TypeIssues,
-					ctx.Repo.Repository,
-					ctx.Repo.Permission)
+					ctx.GetRepository(),
+					ctx.GetPermission())
 			} else {
 				log.Trace("Permission Denied: Anonymous user cannot read %-v in Repo %-v\n"+
 					"Anonymous user in Repo has Permissions: %-+v",
 					unit.TypeIssues,
-					ctx.Repo.Repository,
-					ctx.Repo.Permission)
+					ctx.GetRepository(),
+					ctx.GetPermission())
 			}
 		}
 		ctx.NotFound()
@@ -582,22 +573,22 @@ func mustEnableIssues(ctx *context.APIContext) {
 	}
 }
 
-func mustAllowPulls(ctx *context.APIContext) {
-	if !ctx.Repo.Repository.CanEnablePulls() || !ctx.Repo.CanRead(unit.TypePullRequests) {
-		if ctx.Repo.Repository.CanEnablePulls() && log.IsTrace() {
-			if ctx.IsSigned {
+func mustAllowPulls(ctx apiv1_permissions.Context) {
+	if !ctx.GetRepository().CanEnablePulls() || !ctx.GetPermission().CanRead(unit.TypePullRequests) {
+		if ctx.GetRepository().CanEnablePulls() && log.IsTrace() {
+			if ctx.GetIsSigned() {
 				log.Trace("Permission Denied: User %-v cannot read %-v in Repo %-v\n"+
 					"User in Repo has Permissions: %-+v",
-					ctx.Doer,
+					ctx.GetDoer(),
 					unit.TypePullRequests,
-					ctx.Repo.Repository,
-					ctx.Repo.Permission)
+					ctx.GetRepository(),
+					ctx.GetPermission())
 			} else {
 				log.Trace("Permission Denied: Anonymous user cannot read %-v in Repo %-v\n"+
 					"Anonymous user in Repo has Permissions: %-+v",
 					unit.TypePullRequests,
-					ctx.Repo.Repository,
-					ctx.Repo.Permission)
+					ctx.GetRepository(),
+					ctx.GetPermission())
 			}
 		}
 		ctx.NotFound()
@@ -614,8 +605,8 @@ func mustEnableLocalIssuesIfIsIssue(permissionsCtx apiv1_permissions.Context) {
 	apiv1_permissions.MustEnableLocalIssuesIfIsIssue(permissionsCtx, ctx.ParamsInt64(":index"))
 }
 
-func mustEnableWiki(ctx *context.APIContext) {
-	if !(ctx.Repo.CanRead(unit.TypeWiki)) {
+func mustEnableWiki(ctx apiv1_permissions.Context) {
+	if !(ctx.GetPermission().CanRead(unit.TypeWiki)) {
 		ctx.NotFound()
 		return
 	}
@@ -631,7 +622,7 @@ func checkForkDestination(ctxPermissions apiv1_permissions.Context) {
 	apiv1_permissions.CheckForkDestination(ctxPermissions, form.Organization)
 }
 
-func mustEnableAttachments(ctx *context.APIContext) {
+func mustEnableAttachments(ctx apiv1_permissions.Context) {
 	if !setting.Attachment.Enabled {
 		ctx.NotFound()
 		return
@@ -651,17 +642,17 @@ func bind[T any](_ T) any {
 	}
 }
 
-func individualPermsChecker(ctx *context.APIContext) {
+func individualPermsChecker(ctx apiv1_permissions.Context) {
 	// org permissions have been checked in context.OrgAssignment(), but individual permissions haven't been checked.
-	if ctx.ContextUser.IsIndividual() {
-		switch ctx.ContextUser.Visibility {
+	if ctx.GetUser().IsIndividual() {
+		switch ctx.GetUser().Visibility {
 		case api.VisibleTypePrivate:
-			if ctx.Doer == nil || (ctx.ContextUser.ID != ctx.Doer.ID && !ctx.IsUserSiteAdmin()) {
+			if ctx.GetDoer() == nil || (ctx.GetUser().ID != ctx.GetDoer().ID && !apiv1_permissions.IsUserSiteAdmin(ctx)) {
 				ctx.NotFound("Visit Project", nil)
 				return
 			}
 		case api.VisibleTypeLimited:
-			if ctx.Doer == nil {
+			if ctx.GetDoer() == nil {
 				ctx.NotFound("Visit Project", nil)
 				return
 			}
@@ -677,7 +668,7 @@ func Routes() *web.Route {
 
 	addActionsRoutes := func(
 		m *web.Route,
-		reqChecker func(ctx *context.APIContext),
+		reqChecker func(ctx apiv1_permissions.Context),
 		act actions.API,
 	) {
 		m.Group("/actions", func() {
@@ -781,21 +772,21 @@ func Routes() *web.Route {
 
 		// Users (requires user scope)
 		m.Group("/users", func() {
-			m.Get("/search", reqExploreSignIn(), reqUsersExploreEnabled(), user.Search)
+			m.Get("/search", reqExploreSignIn, reqUsersExploreEnabled, user.Search)
 
 			m.Group("/{username}", func() {
-				m.Get("", reqExploreSignIn(), user.GetInfo)
+				m.Get("", reqExploreSignIn, user.GetInfo)
 
 				if setting.Service.EnableUserHeatmap {
 					m.Get("/heatmap", user.GetUserHeatmapData)
 				}
 
-				m.Get("/repos", tokenRequiresScopes(auth_model.AccessTokenScopeCategoryRepository), reqExploreSignIn(), user.ListUserRepos)
+				m.Get("/repos", tokenRequiresScopes(auth_model.AccessTokenScopeCategoryRepository), reqExploreSignIn, user.ListUserRepos)
 				m.Group("/tokens", func() {
 					m.Combo("").Get(user.ListAccessTokens).
-						Post(bind(api.CreateAccessTokenOption{}), reqBasicOrRevProxyAuth(), reqToken, user.CreateAccessToken)
-					m.Combo("/{id}").Delete(reqBasicOrRevProxyAuth(), reqToken, user.DeleteAccessToken)
-				}, reqSelfOrAdmin())
+						Post(bind(api.CreateAccessTokenOption{}), reqBasicOrRevProxyAuth, reqToken, user.CreateAccessToken)
+					m.Combo("/{id}").Delete(reqBasicOrRevProxyAuth, reqToken, user.DeleteAccessToken)
+				}, reqSelfOrAdmin)
 
 				m.Get("/activities/feeds", user.ListUserActivityFeeds)
 			}, context.UserAssignmentAPI(), checkTokenPublicOnly, individualPermsChecker)
@@ -939,7 +930,7 @@ func Routes() *web.Route {
 				m.Combo("/{id}").Get(user.GetHook).
 					Patch(bind(api.EditHookOption{}), user.EditHook).
 					Delete(user.DeleteHook)
-			}, reqWebhooksEnabled())
+			}, reqWebhooksEnabled)
 
 			m.Group("", func() {
 				m.Get("/list_blocked", user.ListBlockedUsers)
@@ -982,12 +973,12 @@ func Routes() *web.Route {
 				m.Get("/compare/*", reqRepoReader(unit.TypeCode), repo.CompareDiff)
 
 				m.Combo("").Get(reqAnyRepoReader, repo.Get).
-					Patch(reqToken, reqAdmin(), bind(api.EditRepoOption{}), repo.Edit)
+					Patch(reqToken, reqAdmin, bind(api.EditRepoOption{}), repo.Edit)
 
-				m.Post("/convert", reqOwner(), reqAdmin(), repo.Convert)
+				m.Post("/convert", reqOwner(), reqAdmin, repo.Convert)
 				m.Post("/generate", reqToken, reqRepoReader(unit.TypeCode), bind(api.GenerateRepoOption{}), repo.Generate)
 				m.Group("/transfer", func() {
-					m.Post("", reqOwner(), reqAdmin(), bind(api.TransferRepoOption{}), repo.Transfer)
+					m.Post("", reqOwner(), reqAdmin, bind(api.TransferRepoOption{}), repo.Transfer)
 					m.Post("/accept", repo.AcceptTransfer)
 					m.Post("/reject", repo.RejectTransfer)
 				}, reqToken)
@@ -1003,7 +994,7 @@ func Routes() *web.Route {
 							Patch(bind(api.EditGitHookOption{}), repo.EditGitHook).
 							Delete(repo.DeleteGitHook)
 					})
-				}, reqToken, reqAdmin(), reqGitHook(), context.ReferencesGitRepo(true))
+				}, reqToken, reqAdmin, reqGitHook, context.ReferencesGitRepo(true))
 				m.Group("/hooks", func() {
 					m.Combo("").Get(repo.ListHooks).
 						Post(bind(api.CreateHookOption{}), repo.CreateHook)
@@ -1013,13 +1004,13 @@ func Routes() *web.Route {
 							Delete(repo.DeleteHook)
 						m.Post("/tests", context.ReferencesGitRepo(), context.RepoRefForAPI, repo.TestHook)
 					})
-				}, reqToken, reqAdmin(), reqWebhooksEnabled())
+				}, reqToken, reqAdmin, reqWebhooksEnabled)
 				m.Group("/collaborators", func() {
 					m.Get("", reqAnyRepoReader, repo.ListCollaborators)
 					m.Group("/{collaborator}", func() {
 						m.Combo("").Get(reqAnyRepoReader, repo.IsCollaborator).
-							Put(reqAdmin(), bind(api.AddCollaboratorOption{}), repo.AddCollaborator).
-							Delete(reqAdmin(), repo.DeleteCollaborator)
+							Put(reqAdmin, bind(api.AddCollaboratorOption{}), repo.AddCollaborator).
+							Delete(reqAdmin, repo.DeleteCollaborator)
 						m.Get("/permission", repo.GetRepoPermissions)
 					})
 				}, reqToken)
@@ -1033,15 +1024,15 @@ func Routes() *web.Route {
 								Put(repo.AddFlag).
 								Delete(repo.DeleteFlag)
 						})
-					}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryAdmin), reqToken, reqSiteAdmin())
+					}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryAdmin), reqToken, reqSiteAdmin)
 				}
 				m.Get("/assignees", reqToken, reqAnyRepoReader, repo.GetAssignees)
 				m.Get("/reviewers", reqToken, reqAnyRepoReader, repo.GetReviewers)
 				m.Group("/teams", func() {
 					m.Get("", reqAnyRepoReader, repo.ListTeams)
 					m.Combo("/{team}").Get(reqAnyRepoReader, repo.IsTeam).
-						Put(reqAdmin(), repo.AddTeam).
-						Delete(reqAdmin(), repo.DeleteTeam)
+						Put(reqAdmin, repo.AddTeam).
+						Delete(reqAdmin, repo.DeleteTeam)
 				}, reqToken)
 				m.Get("/raw/*", context.ReferencesGitRepo(), context.RepoRefForAPI, reqRepoReader(unit.TypeCode), repo.GetRawFile)
 				m.Get("/media/*", context.ReferencesGitRepo(), context.RepoRefForAPI, reqRepoReader(unit.TypeCode), repo.GetRawFileOrLFS)
@@ -1065,7 +1056,7 @@ func Routes() *web.Route {
 						m.Patch("", bind(api.EditBranchProtectionOption{}), mustNotBeArchived, repo.EditBranchProtection)
 						m.Delete("", repo.DeleteBranchProtection)
 					})
-				}, reqToken, reqAdmin())
+				}, reqToken, reqAdmin)
 				m.Group("/tags", func() {
 					m.Get("", repo.ListTags)
 					m.Get("/*", repo.GetTag)
@@ -1080,7 +1071,7 @@ func Routes() *web.Route {
 							Patch(bind(api.EditTagProtectionOption{}), mustNotBeArchived, repo.EditTagProtection).
 							Delete(repo.DeleteTagProtection)
 					})
-				}, reqToken, reqAdmin())
+				}, reqToken, reqAdmin)
 				m.Group("/actions", func() {
 					m.Get("/tasks", repo.ListActionTasks)
 					m.Group("/artifacts", func() {
@@ -1107,7 +1098,7 @@ func Routes() *web.Route {
 						Post(bind(api.CreateKeyOption{}), repo.CreateDeployKey)
 					m.Combo("/{id}").Get(repo.GetDeployKey).
 						Delete(repo.DeleteDeploykey)
-				}, reqToken, reqAdmin())
+				}, reqToken, reqAdmin)
 				m.Group("/times", func() {
 					m.Combo("").Get(repo.ListTrackedTimesByRepository)
 					m.Combo("/{timetrackingusername}").Get(repo.ListTrackedTimesByUser)
@@ -1156,14 +1147,14 @@ func Routes() *web.Route {
 					})
 				}, reqRepoReader(unit.TypeReleases))
 				m.Post("/mirror-sync", reqToken, reqRepoWriter(unit.TypeCode), mustNotBeArchived, context.EnforceQuotaAPI(quota_model.LimitSubjectSizeGitAll, context.QuotaTargetRepo), repo.MirrorSync)
-				m.Post("/push_mirrors-sync", reqAdmin(), reqToken, mustNotBeArchived, repo.PushMirrorSync)
+				m.Post("/push_mirrors-sync", reqAdmin, reqToken, mustNotBeArchived, repo.PushMirrorSync)
 				m.Group("/push_mirrors", func() {
 					m.Combo("").Get(repo.ListPushMirrors).
 						Post(mustNotBeArchived, bind(api.CreatePushMirrorOption{}), repo.AddPushMirror)
 					m.Combo("/{name}").
 						Delete(mustNotBeArchived, repo.DeletePushMirrorByRemoteName).
 						Get(repo.GetPushMirrorByName)
-				}, reqAdmin(), reqToken)
+				}, reqAdmin, reqToken)
 
 				m.Get("/editorconfig/{filename}", context.ReferencesGitRepo(), context.RepoRefForAPI, reqRepoReader(unit.TypeCode), repo.GetEditorconfig)
 				m.Group("/pulls", func() {
@@ -1252,11 +1243,11 @@ func Routes() *web.Route {
 				m.Get("/signing-key.gpg", misc.SigningKey)
 				m.Group("/topics", func() {
 					m.Combo("").Get(repo.ListTopics).
-						Put(reqToken, reqAdmin(), bind(api.RepoTopicOptions{}), repo.UpdateTopics)
+						Put(reqToken, reqAdmin, bind(api.RepoTopicOptions{}), repo.UpdateTopics)
 					m.Group("/{topic}", func() {
 						m.Combo("").Put(reqToken, repo.AddTopic).
 							Delete(reqToken, repo.DeleteTopic)
-					}, reqAdmin())
+					}, reqAdmin)
 				}, reqAnyRepoReader)
 				m.Get("/issue_templates", context.ReferencesGitRepo(), repo.GetIssueTemplates)
 				m.Get("/issue_config", context.ReferencesGitRepo(), repo.GetIssueConfig)
@@ -1267,7 +1258,7 @@ func Routes() *web.Route {
 				m.Group("/avatar", func() {
 					m.Post("", bind(api.UpdateRepoAvatarOption{}), repo.UpdateAvatar)
 					m.Delete("", repo.DeleteAvatar)
-				}, reqAdmin(), reqToken)
+				}, reqAdmin, reqToken)
 				m.Group("/sync_fork", func() {
 					m.Get("", reqRepoReader(unit.TypeCode), repo.SyncForkDefaultInfo)
 					m.Post("", mustNotBeArchived, reqRepoWriter(unit.TypeCode), repo.SyncForkDefault)
@@ -1322,7 +1313,7 @@ func Routes() *web.Route {
 					m.Group("/{index}", func() {
 						m.Combo("").Get(repo.GetIssue).
 							Patch(reqToken, bind(api.EditIssueOption{}), repo.EditIssue).
-							Delete(reqToken, reqAdmin(), context.ReferencesGitRepo(), repo.DeleteIssue)
+							Delete(reqToken, reqAdmin, context.ReferencesGitRepo(), repo.DeleteIssue)
 						m.Group("/comments", func() {
 							m.Combo("").Get(repo.ListIssueComments).
 								Post(reqToken, mustNotBeArchived, bind(api.CreateIssueCommentOption{}), repo.CreateIssueComment)
@@ -1379,9 +1370,9 @@ func Routes() *web.Route {
 							Delete(reqToken, bind(api.IssueMeta{}), repo.RemoveIssueBlocking)
 						m.Group("/pin", func() {
 							m.Combo("").
-								Post(reqToken, reqAdmin(), repo.PinIssue).
-								Delete(reqToken, reqAdmin(), repo.UnpinIssue)
-							m.Patch("/{position}", reqToken, reqAdmin(), repo.MoveIssuePin)
+								Post(reqToken, reqAdmin, repo.PinIssue).
+								Delete(reqToken, reqAdmin, repo.UnpinIssue)
+							m.Patch("/{position}", reqToken, reqAdmin, repo.MoveIssuePin)
 						})
 					}, mustEnableLocalIssuesIfIsIssue)
 				}, mustEnableIssuesOrPulls)
@@ -1428,38 +1419,38 @@ func Routes() *web.Route {
 		m.Get("/orgs", org.GetAll, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryOrganization))
 		m.Group("/orgs/{org}", func() {
 			m.Combo("").Get(org.Get).
-				Patch(reqToken, reqOrgOwnership(), bind(api.EditOrgOption{}), org.Edit).
-				Delete(reqToken, reqOrgOwnership(), org.Delete)
-			m.Post("/rename", reqToken, reqOrgOwnership(), bind(api.RenameOrgOption{}), org.Rename)
+				Patch(reqToken, reqOrgOwnership, bind(api.EditOrgOption{}), org.Edit).
+				Delete(reqToken, reqOrgOwnership, org.Delete)
+			m.Post("/rename", reqToken, reqOrgOwnership, bind(api.RenameOrgOption{}), org.Rename)
 			m.Combo("/repos").Get(user.ListOrgRepos).
 				Post(reqToken, bind(api.CreateRepoOption{}), context.EnforceQuotaAPI(quota_model.LimitSubjectSizeReposAll, context.QuotaTargetOrg), repo.CreateOrgRepo)
 			m.Group("/members", func() {
 				m.Get("", reqToken, org.ListMembers)
 				m.Combo("/{username}").Get(reqToken, org.IsMember).
-					Delete(reqToken, reqOrgOwnership(), org.DeleteMember)
+					Delete(reqToken, reqOrgOwnership, org.DeleteMember)
 			})
 			addActionsRoutes(
 				m,
-				reqOrgOwnership(),
+				reqOrgOwnership,
 				org.NewAction(),
 			)
 			m.Group("/public_members", func() {
 				m.Get("", org.ListPublicMembers)
 				m.Combo("/{username}").Get(org.IsPublicMember).
-					Put(reqToken, reqOrgMembership(), org.PublicizeMember).
-					Delete(reqToken, reqOrgMembership(), org.ConcealMember)
+					Put(reqToken, reqOrgMembership, org.PublicizeMember).
+					Delete(reqToken, reqOrgMembership, org.ConcealMember)
 			})
 			m.Group("/teams", func() {
 				m.Get("", org.ListTeams)
-				m.Post("", reqOrgOwnership(), bind(api.CreateTeamOption{}), org.CreateTeam)
+				m.Post("", reqOrgOwnership, bind(api.CreateTeamOption{}), org.CreateTeam)
 				m.Get("/search", org.SearchTeam)
-			}, reqToken, reqOrgMembership())
+			}, reqToken, reqOrgMembership)
 			m.Group("/labels", func() {
 				m.Get("", org.ListLabels)
-				m.Post("", reqToken, reqOrgOwnership(), bind(api.CreateLabelOption{}), org.CreateLabel)
+				m.Post("", reqToken, reqOrgOwnership, bind(api.CreateLabelOption{}), org.CreateLabel)
 				m.Combo("/{id}").Get(reqToken, org.GetLabel).
-					Patch(reqToken, reqOrgOwnership(), bind(api.EditLabelOption{}), org.EditLabel).
-					Delete(reqToken, reqOrgOwnership(), org.DeleteLabel)
+					Patch(reqToken, reqOrgOwnership, bind(api.EditLabelOption{}), org.EditLabel).
+					Delete(reqToken, reqOrgOwnership, org.DeleteLabel)
 			})
 			m.Group("/hooks", func() {
 				m.Combo("").Get(org.ListHooks).
@@ -1467,11 +1458,11 @@ func Routes() *web.Route {
 				m.Combo("/{id}").Get(org.GetHook).
 					Patch(bind(api.EditHookOption{}), org.EditHook).
 					Delete(org.DeleteHook)
-			}, reqToken, reqOrgOwnership(), reqWebhooksEnabled())
+			}, reqToken, reqOrgOwnership, reqWebhooksEnabled)
 			m.Group("/avatar", func() {
 				m.Post("", bind(api.UpdateUserAvatarOption{}), org.UpdateAvatar)
 				m.Delete("", org.DeleteAvatar)
-			}, reqToken, reqOrgOwnership())
+			}, reqToken, reqOrgOwnership)
 			m.Get("/activities/feeds", org.ListOrgActivityFeeds)
 
 			if setting.Quota.Enabled {
@@ -1481,7 +1472,7 @@ func Routes() *web.Route {
 					m.Get("/attachments", org.ListQuotaAttachments)
 					m.Get("/packages", org.ListQuotaPackages)
 					m.Get("/artifacts", org.ListQuotaArtifacts)
-				}, reqToken, reqOrgOwnership())
+				}, reqToken, reqOrgOwnership)
 			}
 
 			m.Group("", func() {
@@ -1490,18 +1481,18 @@ func Routes() *web.Route {
 					m.Put("/block/{username}", org.BlockUser)
 					m.Put("/unblock/{username}", org.UnblockUser)
 				}, context.UserAssignmentAPI())
-			}, reqToken, reqOrgOwnership())
+			}, reqToken, reqOrgOwnership)
 		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryOrganization), orgAssignment(true), checkTokenPublicOnly)
 		m.Group("/teams/{teamid}", func() {
 			m.Combo("").Get(reqToken, org.GetTeam).
-				Patch(reqToken, reqOrgOwnership(), bind(api.EditTeamOption{}), org.EditTeam).
-				Delete(reqToken, reqOrgOwnership(), org.DeleteTeam)
+				Patch(reqToken, reqOrgOwnership, bind(api.EditTeamOption{}), org.EditTeam).
+				Delete(reqToken, reqOrgOwnership, org.DeleteTeam)
 			m.Group("/members", func() {
 				m.Get("", reqToken, org.GetTeamMembers)
 				m.Combo("/{username}").
 					Get(reqToken, org.GetTeamMember).
-					Put(reqToken, reqOrgOwnership(), org.AddTeamMember).
-					Delete(reqToken, reqOrgOwnership(), org.RemoveTeamMember)
+					Put(reqToken, reqOrgOwnership, org.AddTeamMember).
+					Delete(reqToken, reqOrgOwnership, org.RemoveTeamMember)
 			})
 			m.Group("/repos", func() {
 				m.Get("", reqToken, org.GetTeamRepos)
@@ -1511,7 +1502,7 @@ func Routes() *web.Route {
 					Get(reqToken, org.GetTeamRepo)
 			})
 			m.Get("/activities/feeds", org.ListTeamActivityFeeds)
-		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryOrganization), orgAssignment(false, true), reqToken, reqTeamMembership(), checkTokenPublicOnly)
+		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryOrganization), orgAssignment(false, true), reqToken, reqTeamMembership, checkTokenPublicOnly)
 
 		m.Group("/admin", func() {
 			m.Group("/cron", func() {
@@ -1604,7 +1595,7 @@ func Routes() *web.Route {
 					})
 				})
 			}
-		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryAdmin), reqToken, reqSiteAdmin())
+		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryAdmin), reqToken, reqSiteAdmin)
 
 		m.Group("/topics", func() {
 			m.Get("/search", repo.TopicSearch)

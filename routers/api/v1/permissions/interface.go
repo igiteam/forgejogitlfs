@@ -30,6 +30,9 @@ type Context interface {
 	GetDoer() *user_model.User
 	SetDoer(*user_model.User)
 
+	GetUser() *user_model.User
+	SetUser(*user_model.User)
+
 	GetIsSigned() bool
 	SetIsSigned(bool)
 

@@ -213,6 +213,14 @@ func (ctx *APIContext) SetDoer(doer *user_model.User) {
 	ctx.Doer = doer
 }
 
+func (ctx *APIContext) GetUser() *user_model.User {
+	return ctx.ContextUser
+}
+
+func (ctx *APIContext) SetUser(user *user_model.User) {
+	ctx.ContextUser = user
+}
+
 func (ctx *APIContext) GetIsSigned() bool {
 	return ctx.IsSigned
 }
