@@ -36,15 +36,19 @@ func permissionsMiddleware(m any) string {
 	return name
 }
 
-var methodsAndPatternToPermissions = make(map[string]string, 200)
+var (
+	methodsAndPatternToPermissions = make(map[string]string, 200)
+	methodsAndPatternToMiddleware  = make(map[string]container.Set[string], 200)
+)
 
 func CollectPermissionsMiddlewares(h1, h2 []any, methods, pattern string) {
 	var middlewares []any
 	middlewares = append(middlewares, h1...)
 	middlewares = append(middlewares, h2...)
 	knownPermissions := container.SetOf[string]()
+	knownMiddlewares := container.SetOf[string]()
 	var permissions []string
-	for _, m := range middlewares {
+	for _, m := range middlewares[:len(middlewares)-1] {
 		if m != nil {
 			if name := permissionsMiddleware(m); name != "" {
 				if knownPermissions.Contains(name) {
@@ -52,6 +56,8 @@ func CollectPermissionsMiddlewares(h1, h2 []any, methods, pattern string) {
 				}
 				permissions = append(permissions, name)
 				knownPermissions.Add(name)
+			} else {
+				knownMiddlewares.Add(routing.GetFuncShortName(m))
 			}
 		}
 	}
@@ -66,6 +72,8 @@ func CollectPermissionsMiddlewares(h1, h2 []any, methods, pattern string) {
 	}
 	methodsAndPatternToPermissions[methodsAndPattern] = permissionsString
 	log.Debug("%s: permissions %v for function %v", methodsAndPattern, permissionsString, functionName)
+	methodsAndPatternToMiddleware[methodsAndPattern] = knownMiddlewares
+	log.Debug("%s: middlewares %v for function %v", methodsAndPattern, knownMiddlewares.Values(), functionName)
 }
 
 func MustMatch(f any, permissions []string, methodsAndPattern string) {
