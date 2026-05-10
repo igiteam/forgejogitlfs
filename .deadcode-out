@@ -219,6 +219,10 @@ forgejo.org/modules/zstd
 	Writer.Write
 	Writer.Close
 
+forgejo.org/routers/api/v1/permissions
+	ShowPermissions
+	MustMatch
+
 forgejo.org/routers/web/org
 	MustEnableProjects
 
