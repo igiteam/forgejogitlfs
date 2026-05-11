@@ -46,7 +46,6 @@ var (
 		MaxSize                    int64    `ini:"MAX_SIZE"`
 		SignatureAlgorithms        []string `ini:"SIGNATURE_ALGORITHMS"`
 		SignatureAlgorithmsRFC9421 []string `ini:"SIGNATURE_ALGORITHMS_RFC9421"`
-		DigestAlgorithm            string   `ini:"DIGEST_ALGORITHM"`
 		DigestAlgorithms           []string `ini:"DIGEST_ALGORITHMS"`
 		GetHeaders                 []string `ini:"GET_HEADERS"`
 		GetHeadersRFC9421          []string `ini:"GET_HEADERS_RFC9421"`
@@ -60,7 +59,6 @@ var (
 		MaxSize:                    4,
 		SignatureAlgorithms:        []string{"rsa-sha256", "rsa-sha512", "ed25519"},
 		SignatureAlgorithmsRFC9421: []string{string(AlgorithmRSARFC9421)},
-		DigestAlgorithm:            "SHA-256",
 		DigestAlgorithms:           []string{"sha-256", "sha-512"},
 		GetHeaders:                 []string{"(request-target)", "Date", "Host"},
 		GetHeadersRFC9421:          []string{"@method", "@target-uri", "Created"},
@@ -81,9 +79,13 @@ var (
 func loadFederationFrom(rootCfg ConfigProvider) {
 	if err := rootCfg.Section("federation").MapTo(&Federation); err != nil {
 		log.Fatal("Failed to map Federation settings: %v", err)
-	} else if !httpsig.IsSupportedDigestAlgorithm(Federation.DigestAlgorithm) {
-		log.Fatal("unsupported digest algorithm: %s", Federation.DigestAlgorithm)
-		return
+	}
+
+	for _, algo := range Federation.DigestAlgorithms {
+		if !httpsig.IsSupportedDigestAlgorithm(algo) {
+			log.Fatal("unsupported digest algorithm: %s", algo)
+			return
+		}
 	}
 
 	// Get MaxSize in bytes instead of MiB

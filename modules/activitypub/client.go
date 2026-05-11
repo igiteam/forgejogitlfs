@@ -63,7 +63,7 @@ func containsRequiredHTTPHeaders(method string, headers []string) error {
 type ClientFactory struct {
 	client      *http.Client
 	algs        []httpsig.Algorithm
-	digestAlg   httpsig.DigestAlgorithm
+	digestAlgs  []httpsig.DigestAlgorithm
 	getHeaders  []string
 	postHeaders []string
 }
@@ -81,6 +81,11 @@ func NewClientFactoryWithTimeout(timeout time.Duration) (c *ClientFactory, err e
 		return nil, err
 	}
 
+	digestAlgs := []httpsig.DigestAlgorithm{}
+	for _, alg := range setting.Federation.DigestAlgorithms {
+		digestAlgs = append(digestAlgs, httpsig.DigestAlgorithm(strings.ToUpper(alg)))
+	}
+
 	c = &ClientFactory{
 		client: &http.Client{
 			Transport: &http.Transport{
@@ -89,7 +94,7 @@ func NewClientFactoryWithTimeout(timeout time.Duration) (c *ClientFactory, err e
 			Timeout: timeout,
 		},
 		algs:        setting.HttpsigAlgs,
-		digestAlg:   httpsig.DigestAlgorithm(setting.Federation.DigestAlgorithm),
+		digestAlgs:  digestAlgs,
 		getHeaders:  setting.Federation.GetHeaders,
 		postHeaders: setting.Federation.PostHeaders,
 	}
@@ -469,7 +474,7 @@ func (k ClientKey) VerifierRFC9421(config *httpsign9421.VerifyConfig, fields htt
 type Client struct {
 	client      *http.Client
 	algs        []httpsig.Algorithm
-	digestAlg   httpsig.DigestAlgorithm
+	digestAlgs  []httpsig.DigestAlgorithm
 	getHeaders  []string
 	postHeaders []string
 	priv        *rsa.PrivateKey
@@ -494,7 +499,7 @@ func (cf *ClientFactory) WithKeysDirect(ctx context.Context, privateKey, pubID s
 	c := Client{
 		client:      cf.client,
 		algs:        cf.algs,
-		digestAlg:   cf.digestAlg,
+		digestAlgs:  cf.digestAlgs,
 		getHeaders:  cf.getHeaders,
 		postHeaders: cf.postHeaders,
 		priv:        privParsed,
@@ -528,7 +533,7 @@ func (cf *ClientFactory) WithPublicKeys(ctx context.Context, pubKeys []ClientPub
 	c := Client{
 		client:      cf.client,
 		algs:        cf.algs,
-		digestAlg:   cf.digestAlg,
+		digestAlgs:  cf.digestAlgs,
 		getHeaders:  cf.getHeaders,
 		postHeaders: cf.postHeaders,
 		clientKeys:  clientKeys,
@@ -668,7 +673,10 @@ func (c *Client) PostRequest(b []byte, to string) (req *http.Request, err error)
 				req.Header.Set("Signature", signature)
 			}
 		} else {
-			signer, _, err := httpsig.NewSigner(c.algs, c.digestAlg, c.postHeaders, httpsig.Signature, httpsigExpirationTime)
+			if len(c.digestAlgs) == 0 {
+				return nil, fmt.Errorf("httpsig: nil digest algorithm")
+			}
+			signer, _, err := httpsig.NewSigner(c.algs, c.digestAlgs[0], c.postHeaders, httpsig.Signature, httpsigExpirationTime)
 			if err != nil {
 				return nil, err
 			}
@@ -721,7 +729,10 @@ func (c *Client) GetRequest(to string) (req *http.Request, err error) {
 				req.Header.Set("Signature", signature)
 			}
 		} else {
-			signer, _, err := httpsig.NewSigner(c.algs, c.digestAlg, c.getHeaders, httpsig.Signature, httpsigExpirationTime)
+			if len(c.digestAlgs) == 0 {
+				return nil, fmt.Errorf("httpsig: nil digest algorithm")
+			}
+			signer, _, err := httpsig.NewSigner(c.algs, c.digestAlgs[0], c.getHeaders, httpsig.Signature, httpsigExpirationTime)
 			if err != nil {
 				return nil, err
 			}

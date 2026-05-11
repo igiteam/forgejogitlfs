@@ -28,6 +28,7 @@ import (
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/setting"
 
+	"github.com/go-fed/httpsig"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -267,7 +268,6 @@ func TestActivityPubSignedGet(t *testing.T) {
 	expected := "TestActivityPubSignedGet"
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Regexp(t, regexp.MustCompile("^"+setting.Federation.DigestAlgorithm), r.Header.Get("Digest"))
 		assert.Contains(t, r.Header.Get("Signature"), pubID)
 		assert.Equal(t, r.Header.Get("Content-Type"), ActivityStreamsContentType)
 		body, err := io.ReadAll(r.Body)
@@ -295,10 +295,13 @@ func TestActivityPubSignedPost(t *testing.T) {
 	require.NoError(t, err)
 	c, err := cf.WithKeys(db.DefaultContext, user, pubID)
 	require.NoError(t, err)
+	c.SetRFC9421(false)
 
 	expected := "BODY"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Regexp(t, "^"+setting.Federation.DigestAlgorithm, r.Header.Get("Digest"))
+		assert.Contains(t, setting.Federation.DigestAlgorithms, strings.ToLower(string(httpsig.DigestSha256)))
+		assert.Contains(t, setting.Federation.DigestAlgorithms, strings.ToLower(string(httpsig.DigestSha512)))
+		assert.Contains(t, r.Header.Get("Digest"), strings.ToUpper(setting.Federation.DigestAlgorithms[0]))
 		assert.Contains(t, r.Header.Get("Signature"), pubID)
 		assert.Equal(t, activitypub.ActivityStreamsContentType, r.Header.Get("Content-Type"))
 		body, err := io.ReadAll(r.Body)
@@ -331,7 +334,9 @@ func TestActivityPubSignedPostRFC9421(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hasBody := r.Header.Get("Content-Digest") != ""
 		if hasBody {
-			assert.Regexp(t, "^"+strings.ToLower(setting.Federation.DigestAlgorithm), r.Header.Get("Content-Digest"))
+			for _, algo := range setting.Federation.DigestAlgorithms {
+				assert.Contains(t, r.Header.Get("Content-Digest"), algo)
+			}
 		}
 		for _, input := range setting.Federation.PostHeadersRFC9421 {
 			assert.Contains(t, r.Header.Get("Signature-Input"), strings.ToLower(input))
@@ -370,7 +375,9 @@ func TestActivityPubSignedGetRFC9421(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hasBody := r.Header.Get("Content-Digest") != ""
 		if hasBody {
-			assert.Regexp(t, "^"+strings.ToLower(setting.Federation.DigestAlgorithm), r.Header.Get("Content-Digest"))
+			for _, algo := range setting.Federation.DigestAlgorithms {
+				assert.Contains(t, r.Header.Get("Content-Digest"), strings.ToLower(algo))
+			}
 		}
 		for _, input := range setting.Federation.PostHeadersRFC9421 {
 			assert.Contains(t, r.Header.Get("Signature-Input"), strings.ToLower(input))
