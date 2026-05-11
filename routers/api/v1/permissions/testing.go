@@ -1,12 +1,13 @@
 // Copyright 2026 The Forgejo Authors. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package context
+package permissions
 
 import (
 	"fmt"
 	"reflect"
 	"strings"
+	"testing"
 
 	"forgejo.org/modules/container"
 	"forgejo.org/modules/log"
@@ -19,7 +20,7 @@ func permissionsMiddleware(m any) string {
 	if fn.Type().Kind() == reflect.Struct {
 		s := m.(routing.HandlerWithTag)
 		m = s.Handler
-		name += s.Tag
+		name += " " + s.Tag
 		fn = reflect.ValueOf(m)
 	}
 	if fn.Type().Kind() != reflect.Func {
@@ -40,6 +41,27 @@ var (
 	methodsAndPatternToPermissions = make(map[string]string, 200)
 	methodsAndPatternToMiddleware  = make(map[string]container.Set[string], 200)
 )
+
+func ShowPermissions(t *testing.T) {
+	t.Helper()
+	t.Logf("API endpoints: %d", len(methodsAndPatternToPermissions))
+	middlewareSequence := container.SetOf[string]()
+	middlewares := container.SetOf[string]()
+	for _, permissions := range methodsAndPatternToPermissions {
+		middlewareSequence.Add(permissions)
+		for middleware := range strings.SplitSeq(permissions, ",") {
+			middlewares.Add(middleware)
+		}
+	}
+	t.Logf("unique permissions sequences: %d", len(middlewareSequence))
+	for _, sequence := range middlewareSequence.Values() {
+		t.Logf("%s", sequence)
+	}
+	t.Logf("middlewares: %d", len(middlewares))
+	for _, middleware := range middlewares.Values() {
+		t.Logf("%s", middleware)
+	}
+}
 
 func CollectPermissionsMiddlewares(h1, h2 []any, methods, pattern string) {
 	var middlewares []any

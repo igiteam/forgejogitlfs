@@ -340,8 +340,8 @@ func reqAdmin(ctx apiv1_permissions.Context) {
 
 // reqRepoWriter requires that the current user has permission to write to a repository or that it is an administrator.
 // One or more unitTypes have to be specified, and at least one of them has to be enabled.
-func reqRepoWriter(unitTypes ...unit.Type) func(ctx apiv1_permissions.Context) {
-	return func(ctx apiv1_permissions.Context) {
+func reqRepoWriter(unitTypes ...unit.Type) routing.HandlerWithTag {
+	f := func(ctx apiv1_permissions.Context) {
 		if !slices.ContainsFunc(unitTypes, func(unitType unit.Type) bool {
 			return ctx.GetRepository().UnitEnabled(ctx.GetContext(), unitType)
 		}) {
@@ -352,6 +352,10 @@ func reqRepoWriter(unitTypes ...unit.Type) func(ctx apiv1_permissions.Context) {
 			ctx.Error(http.StatusForbidden, "reqRepoWriter", "user should have a permission to write to a repo")
 			return
 		}
+	}
+	return routing.HandlerWithTag{
+		Handler: f,
+		Tag:     apiv1_permissions.UnitsToString(unitTypes...),
 	}
 }
 
