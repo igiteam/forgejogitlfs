@@ -33,6 +33,8 @@ type AuthorizedIntegration struct {
 	Name        string // short name for lists of authorized integrations
 	Description string `xorm:"LONGTEXT"` // long description, optional to document relevant details of the integration
 
+	UI AuthorizedIntegrationUI `xorm:"NOT NULL default('generic')"` // which UI to use for view/edit of this Authorized Integration
+
 	// Exact-match `iss` claim of the JWT
 	Issuer string `xorm:"NOT NULL UNIQUE(s)"`
 	// Exact-match `aud` claim of the JWT
@@ -126,6 +128,17 @@ const (
 	ClaimGlob   ClaimComparison = "glob"    // glob match complete claim string
 	ClaimGlobIn ClaimComparison = "glob-in" // glob match any of the options in a list
 	ClaimNested ClaimComparison = "nest"    // recurse into a claim that is an map[string]any with it's own data fields
+)
+
+type AuthorizedIntegrationUI string
+
+const (
+	// Generic UI which allows the user to view and edit claim rules directly to support integrations that Forgejo
+	// doesn't have a user-friendly UI to support.
+	AuthorizedIntegrationUIGeneric AuthorizedIntegrationUI = "generic"
+
+	// UI specific to Actions that are running on this local Forgejo instance accessing itself.
+	AuthorizedIntegrationUIForgejoActionsLocal AuthorizedIntegrationUI = "forgejo-actions-local"
 )
 
 func GetAuthorizedIntegration(ctx context.Context, issuer, audience string) (*AuthorizedIntegration, error) {
