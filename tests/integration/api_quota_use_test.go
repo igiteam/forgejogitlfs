@@ -282,7 +282,7 @@ func prepareQuotaEnv(t *testing.T, username string) *quotaEnv {
 
 	// Create a repository
 	repo := forgery.CreateRepository(t, env.User.User, &forgery.CreateRepositoryOptions{
-		Files: forgery.FilesInit{}, // needed to prevent some 404
+		Files: forgery.FilesInit{}, // some tests will fail with 404 if the repository is empty
 	})
 	env.Repo = repo
 

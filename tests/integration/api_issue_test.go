@@ -752,7 +752,7 @@ func TestAPIInternalAndExternalIssueTracker(t *testing.T) {
 	defer tests.PrepareTestEnv(t)()
 
 	repoOptions := &forgery.CreateRepositoryOptions{
-		Files: forgery.FilesInit{}, // needed to prevent some 404
+		Files: forgery.FilesInit{}, // some tests will fail with 404 if the repository is empty
 	}
 	user := forgery.CreateUser(t, &forgery.CreateUserOptions{
 		IsAdmin: true,

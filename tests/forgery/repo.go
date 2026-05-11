@@ -85,7 +85,7 @@ func CreateRepository(t testing.TB, owner *user_model.User, opts *CreateReposito
 			_ = repo_service.DeleteRepository(t.Context(), owner, repo, false)
 		})
 	}
-	assert.NotEmpty(t, repo)
+	require.NotEmpty(t, repo)
 
 	if !createOptions.AutoInit && opts.Files != nil {
 		sha, err := initRepo(owner, repo, gitFormat, opts.Files, "init")
