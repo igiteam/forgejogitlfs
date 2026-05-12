@@ -186,7 +186,7 @@
 	"packages.arch.version.provides": "Fournit",
 	"packages.arch.version.groups": "Groupe",
 	"packages.arch.version.optdepends": "Dépendances optionnelles",
-	"packages.arch.version.makedepends": "Faire des dépendances",
+	"packages.arch.version.makedepends": "Dépendances de compilation",
 	"packages.arch.version.checkdepends": "Vérifier les dépendances",
 	"packages.arch.version.conflicts": "Conflits",
 	"packages.arch.version.replaces": "Remplace",
@@ -299,7 +299,7 @@
 	"stars.n_stars": {
 		"one": "%s étoiles",
 		"many": "%s étoiles",
-		"other": ""
+		"other": "%s étoiles"
 	},
 	"release.n_downloads": {
 		"one": "%s téléchargement",
@@ -319,7 +319,7 @@
 	"search.milestone_kind": "Recherche dans les jalons…",
 	"discussion.locked": "Cette discussion a été bloqué. Les commentaires sont limités aux contributeurs.",
 	"relativetime.now": "maintenant",
-	"relativetime.future": "dans le future",
+	"relativetime.future": "dans le futur",
 	"relativetime.mins": {
 		"one": "il y a %d minute",
 		"many": "il y a %d minutes",
@@ -561,7 +561,7 @@
 	"repo.issues.filter_assignee.hint": "Filtrer par utilisateur assigné",
 	"repo.issues.filter_reviewers.hint": "Filtrer par l'utilisateur qui a examiné",
 	"repo.issues.filter_mention.hint": "Filtrer par utilisateur mentionné",
-	"repo.issues.filter_modified.hint": "Filtrer par la dernière date modifiée",
+	"repo.issues.filter_modified.hint": "Filtrer par dernière date de modification",
 	"search.syntax": "Syntaxe de recherche",
 	"admin.dashboard.transfer_lingering_logs": "Transférer les journaux des actions terminées de la base de données au stockage",
 	"actions.status.diagnostics.waiting": {
@@ -593,10 +593,10 @@
 	"moderation.issue.deletion_success": "Le ticket a été supprimé.",
 	"moderation.comment.deletion_success": "Le commentaire a été supprimé.",
 	"actions.workflow.incomplete_matrix_missing_job": "Impossible d'évaluer `strategy.matrix` de la tâche %[1]s : la tâche %[2]s n'est pas dans la liste `needs` de la tâche %[1]s (%[3]s).",
-	"actions.workflow.incomplete_matrix_missing_output": "Impossible d'évaluer `strategy.matrix` de la tâche %[1]s : la tâche %[2]s n'a pas de sortie %[3]s.",
+	"actions.workflow.incomplete_matrix_missing_output": "Impossible d'évaluer `strategy.matrix` de la tâche %[1]s : la sortie %[3]s manque dans la tâche %[2]s.",
 	"actions.workflow.incomplete_matrix_unknown_cause": "Impossible d'évaluer `strategy.matrix` de la tâche %[1]s : erreur inconnue.",
 	"actions.workflow.incomplete_runson_missing_job": "Impossible d'évaluer les `runs-on` de la tâche %[1]s : la tâche %[2]s n'est pas dans la liste des `needs` de la tâche %[1]s (%[3]s).",
-	"actions.workflow.incomplete_runson_missing_output": "Impossible d'évaluer les `runs-on` de la tâche %[1]s : la tâche %[2]s n'a pas de sortie %[3]s.",
+	"actions.workflow.incomplete_runson_missing_output": "Impossible d'évaluer les `runs-on` de la tâche %[1]s : la sortie %[3]s manque dans la tâche %[2]s.",
 	"actions.workflow.incomplete_runson_missing_matrix_dimension": "Impossible d'évaluer les `runs-on` de la tâche %[1]s : la dimension matricielle %[2]s n'existe pas.",
 	"actions.workflow.incomplete_runson_unknown_cause": "Impossible d'évaluer `runs-on` de la tâche %[1]s : erreur inconnue.",
 	"admin.auths.oauth2_quota_group_map_removal": "Supprimer les utilisateurs des groupes de quotas synchronisés si l'utilisateur n'appartient pas au groupe correspondant.",
@@ -622,7 +622,7 @@
 	"actions.secrets.creation.value_description": "La valeur d'un secret peut être n'importe quel texte. Les caractères spéciaux sont conservés. Les CRLF (saut de ligne au format Microsoft) sont automatiquement convertis en LF. Encodez la valeur en Base64 si les sauts de ligne doivent être conservés.",
 	"actions.variables.mutation.name_description": "Le nom d'une variable ne peut contenir que des lettres, nombres, ou `_`. Il ne peut pas être nommé CI ou commencer par FORGEJO_, GITEA_, GITHUB_, ou un nombre. Forgejo le convertira automatiquement en majuscules.",
 	"actions.variables.mutation.value_description": "La valeur d'une variable peut être n'importe quel texte. Les caractères spéciaux sont conservés. Les CRLF (saut de ligne au format Microsoft) sont automatiquement convertis en LF. Encodez la valeur en Base64 si les sauts de ligne doivent être conservés.",
-	"repo.issues.filter_sort.hint_with_placeholder": "Trier par: %s",
+	"repo.issues.filter_sort.hint_with_placeholder": "Trier par : %s",
 	"packages.common.install": "Pour installer le paquet, exécutez la commande suivante :",
 	"packages.common.registry": "Configurez ce registre à partir de la ligne de commande suivante :",
 	"packages.common.repository": "Informations sur le dépôt",
@@ -725,5 +725,19 @@
 	"repo.files.filename": "Fichier",
 	"repo.files.last_commit_message": "Dernier message de commit",
 	"repo.files.last_commit_date": "Date du dernier commit",
-	"admin.federation.host.created": "Créé"
+	"admin.federation.host.created": "Créé",
+	"admin.federation.host.software_name": "Programme",
+	"admin.federation.users.title": "Utilisateurs fédérés",
+	"admin.federation.users.manage_panel": "Gérer les utilisateurs fédérés",
+	"admin.federation.users.show_local_user": "Montrer les détails de l'utilisateur local",
+	"admin.config.federation.signature_algorithms": "Algorithmes de signature",
+	"admin.config.federation.digest_algorithm": "Algorithme de hachage de signature",
+	"user.activitypub_feed.original_source": "Source originale",
+	"actions.runners.runner_setup.instruction_advanced_configurations": "Pour configurer l'exécuteur Forgejo dans des conteneurs ou pour des configurations avancées, consultez la <a href=\"%s\">documentation</a>.",
+	"actions.workflow.rerun_impossible": "Le workflow ne peut pas être relancé.",
+	"actions.workflow.job_rerun_impossible": "La tâche ne peut pas être relancé.",
+	"members.add_member": "Ajouter un membre",
+	"members.user": "Utilisateur",
+	"members.user_already_member": "Cet utilisateur est déjà membre de l'organisation.",
+	"members.no_team_selected": "Les membres de l'organisation doivent appartenir à au moins une équipe."
 }
